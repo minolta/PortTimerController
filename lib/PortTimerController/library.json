@@ -1,0 +1,7 @@
+{
+    "name": "PortTimerController",
+    "version": "1.0.0",
+    "description": "Non-blocking ESP8266 IO timer controller for D1, D2, D5, D6, D7, D8 using millis() without reducing remaining time on shorter re-trigger.",
+    "frameworks": "arduino",
+    "platforms": "espressif8266"
+  }
