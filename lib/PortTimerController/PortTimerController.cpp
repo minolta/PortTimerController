@@ -59,6 +59,54 @@ void PortTimerController::applyInitToSlot(size_t idx, unsigned long now)
     }
 }
 
+void PortTimerController::appendPortJson(String &out, size_t idx, unsigned long now, bool includeComma) const
+{
+    const PortSlot &p = ports[idx];
+    uint8_t currentPinState = digitalRead(p.pin) ? HIGH : LOW;
+    unsigned long remainingMs = 0UL;
+
+    if (p.isTimed)
+    {
+        long diff = static_cast<long>(p.endTime - now);
+        remainingMs = (diff > 0) ? static_cast<unsigned long>(diff) : 0UL;
+    }
+
+    float remainingSec = static_cast<float>(remainingMs) / 1000.0f;
+
+    out += "{";
+    out += "\"port\":\"";
+    out += p.name;
+    out += "\",";
+    out += "\"pin\":";
+    out += String(p.pin);
+    out += ",";
+    out += "\"logic\":\"";
+    out += (currentPinState == HIGH ? "HIGH" : "LOW");
+    out += "\",";
+    out += "\"logic_val\":";
+    out += String(currentPinState);
+    out += ",";
+    out += "\"init_logic\":\"";
+    out += (p.initLogic == HIGH ? "HIGH" : "LOW");
+    out += "\",";
+    out += "\"init_duration_sec\":";
+    out += String(p.initDurationSec, 2);
+    out += ",";
+    out += "\"is_timed\":";
+    out += (p.isTimed ? "true" : "false");
+    out += ",";
+    out += "\"remaining_ms\":";
+    out += String(remainingMs);
+    out += ",";
+    out += "\"remaining_sec\":";
+    out += String(remainingSec, 3);
+    out += "}";
+    if (includeComma)
+    {
+        out += ",";
+    }
+}
+
 bool PortTimerController::setInitValue(const char *portName, uint8_t logic, float durationSec)
 {
     int idx = findPortIndex(portName);
@@ -185,4 +233,31 @@ unsigned long PortTimerController::getRemainingMs(const char *portName) const
     unsigned long now = millis();
     long diff = static_cast<long>(ports[idx].endTime - now);
     return (diff > 0) ? static_cast<unsigned long>(diff) : 0UL;
+}
+
+String PortTimerController::getPortStatusJson(const char *portName) const
+{
+    int idx = findPortIndex(portName);
+    if (idx < 0)
+        return "{}";
+    String out;
+    out.reserve(220);
+    appendPortJson(out, static_cast<size_t>(idx), millis(), false);
+    return out;
+}
+
+String PortTimerController::getAllPortStatusJson() const
+{
+    unsigned long now = millis();
+    String out;
+    out.reserve(1400);
+    out += "{\"millis\":";
+    out += String(now);
+    out += ",\"ports\":[";
+    for (size_t i = 0; i < PORT_COUNT; i++)
+    {
+        appendPortJson(out, i, now, (i + 1 < PORT_COUNT));
+    }
+    out += "]}";
+    return out;
 }
