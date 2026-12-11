@@ -1,13 +1,12 @@
-
 #include "PortTimerController.h"
 
 PortTimerController::PortTimerController() {
-  ports[0] = { "D1", D1, HIGH, LOW, false, 0 };
-  ports[1] = { "D2", D2, HIGH, LOW, false, 0 };
-  ports[2] = { "D5", D5, HIGH, LOW, false, 0 };
-  ports[3] = { "D6", D6, HIGH, LOW, false, 0 };
-  ports[4] = { "D7", D7, HIGH, LOW, false, 0 };
-  ports[5] = { "D8", D8, HIGH, LOW, false, 0 };
+  ports[0] = { "D1", D1, LOW, 0.0f, LOW, false, 0 };
+  ports[1] = { "D2", D2, LOW, 0.0f, LOW, false, 0 };
+  ports[2] = { "D5", D5, LOW, 0.0f, LOW, false, 0 };
+  ports[3] = { "D6", D6, LOW, 0.0f, LOW, false, 0 };
+  ports[4] = { "D7", D7, LOW, 0.0f, LOW, false, 0 };
+  ports[5] = { "D8", D8, LOW, 0.0f, LOW, false, 0 };
 }
 
 bool PortTimerController::equalsIgnoreCase(const char* a, const char* b) const {
@@ -31,16 +30,62 @@ int PortTimerController::findPortIndex(const char* portName) const {
   return -1;
 }
 
-void PortTimerController::begin(uint8_t defaultActiveLogic) {
-  uint8_t defaultInactive = (defaultActiveLogic == HIGH) ? LOW : HIGH;
-  for (size_t i = 0; i < PORT_COUNT; i++) {
-    ports[i].activeLogic = defaultActiveLogic;
-    ports[i].inactiveLogic = defaultInactive;
-    ports[i].isTimed = false;
-    ports[i].endTime = 0;
+void PortTimerController::applyInitToSlot(size_t idx, unsigned long now) {
+  pinMode(ports[idx].pin, OUTPUT);
+  digitalWrite(ports[idx].pin, ports[idx].initLogic ? HIGH : LOW);
 
-    pinMode(ports[i].pin, OUTPUT);
-    digitalWrite(ports[i].pin, defaultInactive);
+  unsigned long durMs = (ports[idx].initDurationSec > 0.0f)
+                          ? static_cast<unsigned long>(ports[idx].initDurationSec * 1000.0f)
+                          : 0UL;
+
+  if (durMs > 0) {
+    ports[idx].isTimed = true;
+    ports[idx].endTime = now + durMs;
+  } else {
+    ports[idx].isTimed = false;
+    ports[idx].endTime = 0;
+  }
+}
+
+bool PortTimerController::setInitValue(const char* portName, uint8_t logic, float durationSec) {
+  int idx = findPortIndex(portName);
+  if (idx < 0 || durationSec < 0.0f) {
+    return false;
+  }
+  ports[idx].initLogic = logic ? HIGH : LOW;
+  ports[idx].initDurationSec = durationSec;
+  return true;
+}
+
+void PortTimerController::setAllInitValue(uint8_t logic, float durationSec) {
+  if (durationSec < 0.0f) return;
+  uint8_t normalized = logic ? HIGH : LOW;
+  for (size_t i = 0; i < PORT_COUNT; i++) {
+    ports[i].initLogic = normalized;
+    ports[i].initDurationSec = durationSec;
+  }
+}
+
+void PortTimerController::begin(uint8_t defaultInactiveLogic) {
+  unsigned long now = millis();
+  uint8_t inactive = defaultInactiveLogic ? HIGH : LOW;
+  for (size_t i = 0; i < PORT_COUNT; i++) {
+    ports[i].inactiveLogic = inactive;
+    applyInitToSlot(i, now);
+  }
+}
+
+bool PortTimerController::resetPort(const char* portName) {
+  int idx = findPortIndex(portName);
+  if (idx < 0) return false;
+  applyInitToSlot(static_cast<size_t>(idx), millis());
+  return true;
+}
+
+void PortTimerController::resetAllPorts() {
+  unsigned long now = millis();
+  for (size_t i = 0; i < PORT_COUNT; i++) {
+    applyInitToSlot(i, now);
   }
 }
 

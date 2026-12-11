@@ -27,8 +27,9 @@ private:
   struct PortSlot {
     const char* name;
     uint8_t pin;
-    uint8_t activeLogic;
-    uint8_t inactiveLogic;
+    uint8_t initLogic;       // ค่าเริ่มต้นของพอร์ต (HIGH หรือ LOW)
+    float initDurationSec;   // ระยะเวลาเริ่มต้น (วินาที); 0.0f = ค้างค่า initLogic แบบไม่จับเวลา
+    uint8_t inactiveLogic;   // สถานะเมื่อหมดเวลาจับเวลา
     bool isTimed;
     unsigned long endTime;
   };
@@ -38,11 +39,25 @@ private:
 
   bool equalsIgnoreCase(const char* a, const char* b) const;
   int findPortIndex(const char* portName) const;
+  void applyInitToSlot(size_t idx, unsigned long now);
 
 public:
   PortTimerController();
 
-  void begin(uint8_t defaultActiveLogic = HIGH);
+  // กำหนดค่าเริ่มต้นรายพอร์ต (เรียกก่อนหรือหลัง begin() ก็ได้)
+  bool setInitValue(const char* portName, uint8_t logic, float durationSec = 0.0f);
+
+  // ตั้งค่าเริ่มต้นให้ทุกพอร์ตพร้อมกัน
+  void setAllInitValue(uint8_t logic, float durationSec = 0.0f);
+
+  // เริ่มต้นพอร์ตทั้งหมดและจ่ายค่า init value ออกขา I/O
+  // defaultInactiveLogic: สถานะเมื่อหมดเวลา (ค่าเริ่มต้น LOW)
+  void begin(uint8_t defaultInactiveLogic = LOW);
+
+  // รีเซ็ตพอร์ตกลับไปใช้ค่า init value ที่ตั้งไว้
+  bool resetPort(const char* portName);
+  void resetAllPorts();
+
   bool setPort(const char* portName, uint8_t logic, float durationSec = 0.0f);
   void update();
   bool isRunning(const char* portName) const;
